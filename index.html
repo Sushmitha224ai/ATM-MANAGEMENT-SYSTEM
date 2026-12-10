@@ -1,0 +1,334 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Java ATM Management System</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #e8eff8;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .atm {
+            background: white;
+            width: 350px;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px #999;
+            text-align: center;
+        }
+
+        h1 {
+            color: #173b70;
+        }
+
+        input {
+            width: 90%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #aaa;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 7px 0;
+            background: #1769aa;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0c477c;
+        }
+
+        .logout {
+            background: #d94343;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        #message {
+            color: #1769aa;
+            font-weight: bold;
+            overflow-wrap: anywhere;
+        }
+
+        .balance {
+            background: #e6f2ff;
+            padding: 15px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="atm">
+
+    <h1>ATM SYSTEM</h1>
+    <p>Java + HTML Smart Banking</p>
+
+    <!-- LOGIN -->
+    <div id="login">
+
+        <h3>Enter ATM PIN</h3>
+
+        <input type="password" id="pin"
+               placeholder="Enter 4 digit PIN"
+               maxlength="4">
+
+        <button onclick="login()">Login</button>
+
+    </div>
+
+    <!-- ATM MENU -->
+    <div id="menu" class="hidden">
+
+        <h3>ATM Dashboard</h3>
+
+        <div class="balance">
+            Balance: ₹<span id="balance">0.00</span>
+        </div>
+
+        <button onclick="checkBalance()">
+            Check Balance
+        </button>
+
+        <button onclick="showOperation('deposit')">
+            Deposit Money
+        </button>
+
+        <button onclick="showOperation('withdraw')">
+            Withdraw Money
+        </button>
+
+        <button onclick="showPinChange()">
+            Change PIN
+        </button>
+
+        <button class="logout" onclick="logout()">
+            Logout
+        </button>
+
+    </div>
+
+    <!-- DEPOSIT / WITHDRAW -->
+    <div id="operation" class="hidden">
+
+        <h3 id="operationTitle"></h3>
+
+        <input type="number" id="amount"
+               placeholder="Enter amount" min="0.01"
+               step="0.01">
+
+        <button onclick="processMoney()">Submit</button>
+
+        <button onclick="backToMenu()">Back</button>
+
+    </div>
+
+    <!-- CHANGE PIN -->
+    <div id="pinChange" class="hidden">
+
+        <h3>Change ATM PIN</h3>
+
+        <input type="password" id="oldPin"
+               placeholder="Old PIN" maxlength="4">
+
+        <input type="password" id="newPin"
+               placeholder="New 4 digit PIN" maxlength="4">
+
+        <button onclick="changePin()">Update PIN</button>
+
+        <button onclick="backToMenu()">Back</button>
+
+    </div>
+
+    <p id="message"></p>
+
+</div>
+
+<script>
+
+    let currentOperation = "";
+
+    // Connect HTML with Java
+    async function sendRequest(action, data = {}) {
+
+        try {
+
+            let response = await fetch("/api/" + action, {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                    "application/x-www-form-urlencoded"
+                },
+                body: new URLSearchParams(data)
+            });
+
+            let message = await response.text();
+
+            document.getElementById("message").innerText =
+                message;
+
+            return response.ok;
+
+        } catch (error) {
+
+            document.getElementById("message").innerText =
+                "Cannot connect to Java server!";
+
+            return false;
+        }
+    }
+
+    // LOGIN
+    async function login() {
+
+        let pin = document.getElementById("pin").value;
+
+        let success = await sendRequest("login", {pin});
+
+        if (success) {
+
+            document.getElementById("login").classList.add("hidden");
+            document.getElementById("menu").classList.remove("hidden");
+
+            checkBalance();
+        }
+    }
+
+    // CHECK BALANCE
+    async function checkBalance() {
+
+        let success = await sendRequest("balance");
+
+        if (success) {
+
+            let message =
+                document.getElementById("message").innerText;
+
+            let amount = message.split("Rs. ")[1];
+
+            document.getElementById("balance").innerText =
+                amount;
+        }
+    }
+
+    // SHOW DEPOSIT OR WITHDRAW
+    function showOperation(operation) {
+
+        currentOperation = operation;
+
+        document.getElementById("menu").classList.add("hidden");
+
+        document.getElementById("operation").classList.remove("hidden");
+
+        document.getElementById("operationTitle").innerText =
+            operation === "deposit"
+            ? "Deposit Money"
+            : "Withdraw Money";
+
+        document.getElementById("amount").value = "";
+        document.getElementById("message").innerText = "";
+    }
+
+    // PROCESS MONEY
+    async function processMoney() {
+
+        let amount =
+            document.getElementById("amount").value;
+
+        if (!amount || Number(amount) <= 0) {
+
+            document.getElementById("message").innerText =
+                "Enter a valid amount!";
+            return;
+        }
+
+        let success = await sendRequest(
+            currentOperation,
+            {amount}
+        );
+
+        if (success) {
+            await checkBalance();
+        }
+    }
+
+    // SHOW PIN CHANGE
+    function showPinChange() {
+
+        document.getElementById("menu").classList.add("hidden");
+
+        document.getElementById("pinChange").classList.remove("hidden");
+
+        document.getElementById("oldPin").value = "";
+        document.getElementById("newPin").value = "";
+        document.getElementById("message").innerText = "";
+    }
+
+    // CHANGE PIN
+    async function changePin() {
+
+        let oldPin =
+            document.getElementById("oldPin").value;
+
+        let newPin =
+            document.getElementById("newPin").value;
+
+        let success = await sendRequest(
+            "changePin",
+            {oldPin, newPin}
+        );
+
+        if (success) {
+
+            document.getElementById("oldPin").value = "";
+            document.getElementById("newPin").value = "";
+
+        }
+    }
+
+    // BACK TO MENU
+    function backToMenu() {
+
+        document.getElementById("operation").classList.add("hidden");
+
+        document.getElementById("pinChange").classList.add("hidden");
+
+        document.getElementById("menu").classList.remove("hidden");
+
+        document.getElementById("message").innerText = "";
+    }
+
+    // LOGOUT
+    async function logout() {
+
+        await sendRequest("logout");
+
+        document.getElementById("menu").classList.add("hidden");
+
+        document.getElementById("login").classList.remove("hidden");
+
+        document.getElementById("pin").value = "";
+
+    }
+
+</script>
+
+</body>
+</html>
